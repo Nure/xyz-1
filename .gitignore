@@ -1,0 +1,38 @@
+# Terraform metadata and downloaded provider/module binaries
+**/.terraform/
+
+# Terraform state and local operation locks
+*.tfstate
+*.tfstate.*
+.terraform.tfstate.lock.info
+
+# Saved plans (always use the .tfplan extension)
+*.tfplan
+tfplan
+
+# Crash logs
+crash.log
+crash.*.log
+
+# Ignore variable files by default; allow only reviewed non-sensitive values.
+*.tfvars
+*.tfvars.json
+!infra/dev.auto.tfvars
+
+# Local backend settings and generated IAM policies
+backend.hcl
+iam/*.local.json
+
+# Credentials and other local configuration
+.env
+.env.*
+.aws/
+*.pem
+*.key
+.terraformrc
+terraform.rc
+
+# Editor and OS files
+.DS_Store
+.vscode/
+.idea/
