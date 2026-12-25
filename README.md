@@ -39,7 +39,7 @@ flowchart TD
 
 GitHub + S3 is a common production approach on AWS. It is not the only option: HCP Terraform and other automation platforms offer managed alternatives. Terraform supports S3 native locking with `use_lockfile = true` from Terraform 1.10. DynamoDB-based state locking is deprecated; no DynamoDB table is needed for this new lab.
 
-### Three files students must understand
+### Three files you must understand
 
 | File | Role | Where it belongs |
 |---|---|---|
@@ -123,7 +123,7 @@ Use AWS CLI v2, Git, Terraform 1.10+ and GitHub. The AWS provider constraint is 
 
 ## 3. Create IAM users and configure AWS CLI
 
-Instructor note: use a dedicated sandbox account and follow your AWS organization policy. IAM user access keys are used here for the requested beginner demonstration; production should prefer temporary credentials, IAM Identity Center and CI/CD roles with OIDC.
+Use a dedicated sandbox account and follow your AWS organization policy. IAM user access keys are used here for the requested beginner demonstration; production should prefer temporary credentials, IAM Identity Center and CI/CD roles with OIDC.
 
 ### 3.1. IAM setup (instructor or authorized administrator)
 
@@ -197,59 +197,16 @@ echo "$STATE_BUCKET"
 
 Change `team01` to your assigned team identifier. If a bucket name is unavailable, coordinate a new unique suffix and update IAM templates before retrying. Each team member exports the exact same agreed bucket name for the pair exercise.
 
-### 4.1. Manual commands (recommended live demo)
 
-```bash
-aws s3api create-bucket \
-  --bucket "$STATE_BUCKET" \
-  --region us-west-2 \
-  --create-bucket-configuration LocationConstraint=us-west-2
-```
+### 4.1. Use the included bootstrap script
 
-Oregon requires the location constraint; simply changing the region from an older us-east-1 example is insufficient.
-
-```bash
-aws s3api put-bucket-versioning \
-  --bucket "$STATE_BUCKET" --region us-west-2 \
-  --versioning-configuration Status=Enabled
-
-aws s3api put-bucket-encryption \
-  --bucket "$STATE_BUCKET" --region us-west-2 \
-  --server-side-encryption-configuration \
-  '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"}}]}'
-
-aws s3api put-public-access-block \
-  --bucket "$STATE_BUCKET" --region us-west-2 \
-  --public-access-block-configuration \
-  BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
-```
-
-Verify:
-
-```bash
-aws s3api get-bucket-location --bucket "$STATE_BUCKET" --region us-west-2
-aws s3api get-bucket-versioning --bucket "$STATE_BUCKET" --region us-west-2
-aws s3api get-bucket-encryption --bucket "$STATE_BUCKET" --region us-west-2
-aws s3api get-public-access-block --bucket "$STATE_BUCKET" --region us-west-2
-```
-
-Expected: Oregon, versioning Enabled, AES256 encryption, all four public access block flags true.
-
-### 4.2. OR use the included bootstrap script
-
-This is an alternative to the manual commands, not another step to run afterward.
+This will create an S3 bucket
 
 ```bash
 bash scripts/bootstrap-state-bucket.sh "$STATE_BUCKET"
 ```
 
-The script shows the AWS account and prompts for confirmation. It fails if creation or a configuration command fails. If an earlier attempt created the bucket but a later configuration step failed, inspect and complete the missing configuration manually.
-
-**Wait 15 minutes from first enabling S3 versioning before writing/deleting objects** (AWS recommendation). Use the waiting time to explain project structure and set up GitHub.
-
-Switch to the student's separately configured IAM identity after bootstrapping. Verify the account again. Confirm the student identity has backend-access and EC2 permissions but does not need bootstrap permissions.
-
-## 5. Explain the Terraform code
+## 5. Understand the Terraform code
 
 Open the files in `infra/` in your editor, in this order:
 
@@ -304,15 +261,6 @@ terraform -chdir=infra validate
 
 Expected: Terraform initializes the S3 backend and downloads a compatible AWS provider. It also creates `infra/.terraform.lock.hcl`.
 
-For teams working across operating systems, optionally pre-populate registry checksums:
-
-```bash
-terraform -chdir=infra providers lock \
-  -platform=linux_amd64 \
-  -platform=darwin_arm64 \
-  -platform=darwin_amd64 \
-  -platform=windows_amd64
-```
 
 Plan and review:
 
@@ -346,7 +294,7 @@ In AWS Console, select Oregon → EC2 → Instances. Find `dev-web-server`. Noti
 
 ## 7. Create the GitHub repository and commit the code
 
-Explain `.gitignore`: state, local provider metadata, secrets and saved plans are excluded. The provider lock file and reviewed non-secret variable file must be committed.
+`.gitignore`: state, local provider metadata, secrets and saved plans are excluded. The provider lock file and reviewed non-secret variable file must be committed.
 
 Create a **private, empty** GitHub repository called `terraform-aws-infrastructure`. Do not initialize a README on GitHub. Add the second student as a collaborator.
 
@@ -355,6 +303,17 @@ Before pushing, add a GitHub repository variable for the CI workflow:
 Settings → Secrets and variables → Actions → Variables → New repository variable:
 - Name: `TF_VERSION`
 - Value: the exact installed team Terraform version, e.g. output of `terraform version` without the leading v.
+
+```bash
+# For example
+terraform version
+
+# Example output:
+Terraform v1.17.3
+on linux_amd64
+
+# In this example, your Terraform version is 1.17.3.
+```
 
 Initialize Git:
 
@@ -369,6 +328,52 @@ git add .
 git diff --cached --stat
 git diff --cached
 ```
+
+## Auto Scan Infra Code woth Checkov
+### Install Checkov on Ubuntu/Debian
+```bash 
+sudo apt update
+sudo apt install -y pipx
+
+pipx ensurepath
+pipx install checkov
+
+# Verify installation:
+checkov --version
+```
+
+### If you get verion not found:
+Create a virtual environment
+```bash
+python3 -m venv ~/.venvs/checkov
+
+Activate the virtual environment:
+source ~/.venvs/checkov/bin/activate
+
+Install Checkov:
+python -m pip install --upgrade pip
+python -m pip install checkov
+
+Verify:
+checkov --version
+```
+
+## Scan Terraform code
+From your project root:
+
+```bash  
+checkov -d infra --framework terraform
+```
+
+### Show only failed checks:
+```bash 
+checkov -d infra --framework terraform --quiet
+```
+### Show only failed checks:
+```bash 
+checkov -d infra --framework terraform --quiet
+```
+
 
 Inspect staged changes before committing, making sure no credentials, state files, saved plans or sensitive values are staged. The generated `infra/.terraform.lock.hcl` should be staged.
 
