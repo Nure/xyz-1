@@ -431,6 +431,16 @@ terraform -chdir=infra state list
 terraform -chdir=infra plan
 ```
 
+### To get the "YOUR_TEAM_STATE_BUCKET"
+
+<p>Student A provides exact bucket name to the Student B</p>
+
+```bash 
+echo $STATE_BUCKET
+``` 
+<p>Student B replaces "YOUR_TEAM_STATE_BUCKET" with the bucket name</p>
+
+
 Expected result: the same managed resources, even though no state file was committed to GitHub. Engineer B must use the same account, bucket and state key as Engineer A for this demonstration.
 
 If there are unexpected changes, investigate rather than apply. An empty state may indicate the wrong bucket/key or AWS profile.
@@ -487,7 +497,7 @@ rm infra/tfplan
 
 Verify the EC2 Name tag in AWS. Generate a fresh plan from merged code, not from a stale feature branch.
 
-## 11. Demonstrate native S3 state locking
+## 11. Understand native S3 state locking
 
 Repeat the PR workflow with another name change (e.g. `dev-platform-server`), merge it to main, but do not deploy yet. Both engineers pull main and initialize the exact same backend if necessary.
 
@@ -541,9 +551,8 @@ aws s3api list-object-versions \
   --output table
 ```
 
-Alternatively, show S3 → bucket → dev/infra → Show versions using an authorized console identity.
+Alternatively, see S3 → bucket → dev/infra → see versions using an authorized console identity.
 
-Explain that each persisted state update may create a new version. Versioned lock objects may also leave older versions; versioning does not mean the lock is still active.
 
 Do not casually restore an old state object; it does not roll real AWS infrastructure back. For recovery, stop other operations, preserve existing state, authorize and review restoration, and reconcile state with real infrastructure.
 
@@ -551,7 +560,7 @@ Do not casually restore an old state object; it does not roll real AWS infrastru
 
 To revert an approved code change, create a branch from main, revert the relevant commit(s), open a new PR, review a fresh plan and deploy the reviewed change. Code rollback is not guaranteed to reverse destructive changes or restore lost data.
 
-## 13. Demonstrate configuration drift
+## 13. Understand configuration drift
 
 First ensure both the main configuration and deployed resources match.
 
@@ -604,38 +613,9 @@ Review the confirmation carefully and inspect the remote state resource list. If
 
 `-migrate-state` transfers existing state; `-reconfigure` forgets the old backend association without migrating it.
 
-## 15. Production best practices and next lesson
 
-Give each environment a separate root module and state:
 
-```text
-terraform-platform/
-├── bootstrap/
-├── modules/
-│   ├── vpc/
-│   └── ec2/
-└── environments/
-    ├── dev/
-    ├── staging/
-    └── prod/
-```
-
-In an early project, different keys may suffice. In larger organizations, isolate production with separate AWS accounts, dedicated state buckets, scoped IAM roles and deployment permissions.
-
-Production pipeline:
-
-```text
-Feature branch → PR → fmt/validate/lint/security scan
-               → restricted speculative plan → peer review
-               → merge → fresh saved plan → deployment approval
-               → apply reviewed plan → verify
-```
-
-This lab automates only formatting/validation and demonstrates live plan/apply manually. Production should use GitHub OIDC and temporary, scoped IAM roles, protected deployment environments, controlled plan artifact handling, concurrency safeguards and independent deployment approval. Never give long-lived AWS keys or state credentials to untrusted PR code.
-
-Other practices: pinned dependencies, tested AMIs, tags and budgets, S3 version retention, encryption and recovery testing, centralized audit logs, scheduled drift detection, TFLint, Trivy or Checkov, and policy-as-code.
-
-## 16. Cleanup (important)
+## 15. Cleanup (important)
 
 Verify AWS account, region, state key and the approved main branch. Don't destroy someone else's resources.
 
